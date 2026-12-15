@@ -76,6 +76,16 @@ aws s3 cp build/current.json "s3://${RELEASES_BUCKET}/current.json" \
 end
 
 log "APP: rolling replacement of the servers (min 50% healthy, no downtime)"
+# AWS allows one refresh at a time. An infra release (Pipeline 1) or an earlier deploy may still be
+# replacing servers, so wait for that to finish first instead of failing with InstanceRefreshInProgress.
+for _ in $(seq 1 90); do   # up to 30 minutes
+  RUNNING=$(aws autoscaling describe-instance-refreshes --auto-scaling-group-name "${ASG_NAME}" \
+    --query "InstanceRefreshes[?Status=='Pending'||Status=='InProgress'||Status=='Cancelling']|length(@)" --output text)
+  [ "${RUNNING}" = "0" ] && break
+  echo "  another instance refresh is still running, waiting..."
+  sleep 20
+done
+[ "${RUNNING}" = "0" ] || { echo "::error::another instance refresh is still running after 30 minutes"; exit 1; }
 REFRESH_ID=$(aws autoscaling start-instance-refresh --auto-scaling-group-name "${ASG_NAME}" \
   --preferences '{"MinHealthyPercentage":50,"InstanceWarmup":180}' \
   --query InstanceRefreshId --output text)
