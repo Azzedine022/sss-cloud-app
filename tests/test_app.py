@@ -85,6 +85,20 @@ def test_file_list_has_status_bar_and_type_icon():
     assert 'class="ico t-pdf"' in page
 
 
+def test_page_has_no_inline_script_because_the_csp_forbids_it():
+    _, _, body = server.route(FakeStore([ITEM]), "/", {"API_URL": "https://api.example/v1/files"})
+    page = body.decode()
+    assert '<script src="/app.js"></script>' in page
+    assert "<script>" not in page
+
+
+def test_script_is_served_as_javascript():
+    status, headers, body = server.route(FakeStore([]), "/app.js", {})
+    assert status == 200
+    assert headers["Content-Type"].startswith("text/javascript")
+    assert b"x-api-key" in body
+
+
 def test_download_redirects_to_presigned_url():
     status, headers, _ = server.route(FakeStore([ITEM]), "/download/" + ITEM["id"], {})
     assert status == 302
