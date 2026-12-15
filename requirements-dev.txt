@@ -1,0 +1,5 @@
+# Only needed to run the tests (CI and your PC). The servers need nothing extra:
+# the Lambda runtime includes boto3 and the APP uses the standard library only.
+pytest==9.1.1
+moto[s3,dynamodb]==5.2.7
+boto3==1.45.0
