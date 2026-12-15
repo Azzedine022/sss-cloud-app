@@ -7,7 +7,7 @@ infrastructure repository [`sss-cloud-infra`](https://github.com/Azzedine022/sss
 | Part | What it is | Where it runs |
 | --- | --- | --- |
 | **API** (`api/handler.py`) | Upload endpoint: `POST /v1/files` stores the file in S3 and its name and description in DynamoDB | Serverless: API Gateway, Lambda (Python 3.12) |
-| **APP** (`app/`) | File browser: lists all files and lets you download them (presigned S3 links) | IaaS: EC2 Auto Scaling group behind a load balancer and CloudFront, configured with Ansible |
+| **APP** (`app/`) | File browser in the style of a file manager: lists all files, lets you download them (presigned S3 links) and has an **Upload** button that calls the API from the browser (the user types the API key) | IaaS: EC2 Auto Scaling group behind a load balancer and CloudFront, configured with Ansible |
 
 The two parts use different architectures on purpose: the API is bursty and tiny
 (serverless), the APP is a classic always-on web server (virtual machines).

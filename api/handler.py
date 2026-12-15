@@ -43,15 +43,18 @@ def _max_bytes():
 
 
 def _response(status, body):
-    return {
-        "statusCode": status,
-        "headers": {
-            "Content-Type": "application/json",
-            "X-Content-Type-Options": "nosniff",
-            "Cache-Control": "no-store",
-        },
-        "body": json.dumps(body),
+    headers = {
+        "Content-Type": "application/json",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
     }
+    # The upload button on the web page calls this API from another origin (CloudFront),
+    # so the browser needs to be told that this one origin is allowed to read the answer.
+    origin = os.environ.get("ALLOWED_ORIGIN")
+    if origin:
+        headers["Access-Control-Allow-Origin"] = origin
+        headers["Vary"] = "Origin"
+    return {"statusCode": status, "headers": headers, "body": json.dumps(body)}
 
 
 def _header(headers, name):

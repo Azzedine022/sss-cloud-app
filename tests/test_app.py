@@ -61,6 +61,30 @@ def test_index_without_files():
     assert b"No files uploaded yet" in body
 
 
+def test_index_shows_upload_button_only_when_an_api_is_configured():
+    api = "https://api.example/v1/files"
+    _, _, with_api = server.route(FakeStore([ITEM]), "/", {"API_URL": api})
+    _, _, without_api = server.route(FakeStore([ITEM]), "/", {})
+    assert b'id="open-upload"' in with_api
+    assert ('data-api="%s"' % api).encode() in with_api
+    assert b'accept=".pdf' in with_api
+    assert b"open-upload" not in without_api.replace(b'getElementById("open-upload")', b"")
+    assert b'<dialog' not in without_api
+
+
+def test_api_url_is_escaped_in_the_page():
+    _, _, body = server.route(FakeStore([]), "/", {"API_URL": 'https://x"><script>alert(1)</script>'})
+    assert b"<script>alert(1)" not in body
+
+
+def test_file_list_has_status_bar_and_type_icon():
+    _, _, body = server.route(FakeStore([ITEM]), "/", {"APP_VERSION": "9.9.9", "INFRA_VERSION": "8.8.8"})
+    page = body.decode()
+    assert "1 item<" in page
+    assert "app 9.9.9 &middot; infra 8.8.8" in page
+    assert 'class="ico t-pdf"' in page
+
+
 def test_download_redirects_to_presigned_url():
     status, headers, _ = server.route(FakeStore([ITEM]), "/download/" + ITEM["id"], {})
     assert status == 302

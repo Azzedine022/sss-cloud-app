@@ -110,3 +110,15 @@ def test_s3_object_removed_when_database_write_fails(aws, monkeypatch):
     resp = handler.lambda_handler(event({"file": ("a.txt", b"x"), "description": "d"}), None)
     assert resp["statusCode"] == 500
     assert s3.list_objects_v2(Bucket=BUCKET).get("KeyCount", 0) == 0
+
+
+def test_cors_header_only_when_an_origin_is_configured(aws, monkeypatch):
+    fields = {"file": ("a.txt", b"hi"), "description": "d"}
+    assert "Access-Control-Allow-Origin" not in handler.lambda_handler(event(fields), None)["headers"]
+    monkeypatch.setenv("ALLOWED_ORIGIN", "https://d111.cloudfront.net")
+    response = handler.lambda_handler(event(fields), None)
+    assert response["headers"]["Access-Control-Allow-Origin"] == "https://d111.cloudfront.net"
+    assert response["statusCode"] == 201
+    bad = handler.lambda_handler(event({"file": ("a.txt", b"hi")}), None)
+    assert bad["statusCode"] == 400
+    assert bad["headers"]["Access-Control-Allow-Origin"] == "https://d111.cloudfront.net"
