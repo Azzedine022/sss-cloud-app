@@ -1,0 +1,3 @@
+# B310 (urlopen with other schemes): the only URLs opened are the fixed instance
+# metadata endpoint and the DynamoDB endpoint from our own settings, never user input.
+skips: ["B310"]

@@ -1,0 +1,3 @@
+# Extra tools used only by Pipeline 2 (quality and security gates).
+ruff==0.17.7
+bandit==1.9.4

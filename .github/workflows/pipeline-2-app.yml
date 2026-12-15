@@ -1,0 +1,101 @@
+# PIPELINE 2 - application: test, then deploy
+#
+#   pull request / push to main   -> quality + security checks + tests (no AWS access)
+#   push of a tag app-vX.Y.Z      -> the same, then deploy to the running environment
+#   manual run (from main)        -> same as a tag, for re-deploys and rollbacks
+#
+# Deploy = new Lambda code (API) + new package for the servers and a rolling
+# replacement of the Auto Scaling group (APP). It needs no infra access: it logs in
+# with the least-privilege role sss-gha-app through OIDC, there are no stored keys.
+name: Pipeline 2 - app test and deploy
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["app-v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint, security scan, tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12" # same as the Lambda runtime
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            requirements-ci.txt
+
+      - name: Install tools
+        run: pip install -r requirements-dev.txt -r requirements-ci.txt
+
+      - name: Lint (ruff)
+        run: ruff check .
+
+      - name: Security scan of the code (bandit)
+        run: bandit -c bandit.yaml -r api app -ll
+
+      - name: Tests
+        run: pytest -q --junitxml=test-results.xml
+
+      - name: Release tag must match release.json
+        if: startsWith(github.ref, 'refs/tags/app-v')
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("release.json"))["version"])')
+          if [ "${GITHUB_REF_NAME}" != "app-v${version}" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} does not match release.json version ${version}"
+            exit 1
+          fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: test-results
+          path: test-results.xml
+          retention-days: 14
+
+  deploy:
+    name: Deploy to AWS
+    needs: test
+    if: startsWith(github.ref, 'refs/tags/app-v') || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # "production" can require a manual approval (Settings > Environments) and is
+    # one of the two identities the AWS role trusts (see bootstrap/main.tf).
+    environment: production
+    permissions:
+      id-token: write # OIDC token for AWS
+      contents: read
+    concurrency:
+      group: sss-app-deploy # never two deployments at the same time
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_APP_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+          role-session-name: sss-app-${{ github.run_id }}
+
+      - name: Deploy
+        run: bash scripts/deploy.sh
+
+      - name: Summary
+        if: success()
+        run: |
+          {
+            echo "### Deployed"
+            echo '```json'
+            cat build/current.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"

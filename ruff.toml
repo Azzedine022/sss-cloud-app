@@ -1,0 +1,16 @@
+line-length = 120
+target-version = "py312"
+
+[lint]
+select = ["E", "F", "W", "B", "S"]   # pycodestyle, pyflakes, bugbear, bandit rules
+ignore = [
+  "S101",   # asserts are normal in tests
+  "E501",   # long lines are allowed (HTML templates)
+  "B904",   # re-raise style, not a defect
+]
+
+[lint.per-file-ignores]
+"tests/*" = ["S"]
+# urllib is used with fixed http(s) URLs only (instance metadata service and the
+# DynamoDB endpoint from our own settings), never with user-supplied URLs.
+"app/aws_sigv4.py" = ["S310"]
