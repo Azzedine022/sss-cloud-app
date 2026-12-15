@@ -19,6 +19,11 @@ on:
 permissions:
   contents: read
 
+# Repository variables win; the values after || are the defaults for this account.
+env:
+  AWS_REGION: ${{ vars.AWS_REGION || 'eu-north-1' }}
+  AWS_ROLE_APP_ARN: ${{ vars.AWS_ROLE_APP_ARN || 'arn:aws:iam::113415263173:role/sss-gha-app' }}
+
 jobs:
   test:
     name: Lint, security scan, tests
@@ -81,10 +86,16 @@ jobs:
     steps:
       - uses: actions/checkout@v6
 
+      - name: Which repository variables are visible?
+        run: |
+          echo "AWS_REGION       set: ${{ vars.AWS_REGION != '' }}"
+          echo "AWS_ROLE_APP_ARN set: ${{ vars.AWS_ROLE_APP_ARN != '' }}"
+          echo "(false = the built-in default is used instead)"
+
       - uses: aws-actions/configure-aws-credentials@v6
         with:
-          role-to-assume: ${{ vars.AWS_ROLE_APP_ARN }}
-          aws-region: ${{ vars.AWS_REGION }}
+          role-to-assume: ${{ env.AWS_ROLE_APP_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
           role-session-name: sss-app-${{ github.run_id }}
 
       - name: Deploy
